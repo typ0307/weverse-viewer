@@ -1,10 +1,10 @@
 # Weverse Live 다시보기
 
-Weverse 라이브 다시보기(VOD) URL을 입력하면 좌우반전(기본) 상태로 재생하는 Streamlit 웹 앱입니다.
+Weverse Live 다시보기(VOD) URL을 입력하면 좌우반전(기본) 상태로 재생하는 Streamlit 웹 앱입니다.
 
 ## 기능
 
-- Weverse 라이브 URL 입력 → VOD 스트림 자동 해석 (로그인 불필요, 공개 VOD)
+- Weverse Live URL 입력 → VOD 스트림 자동 해석 (로그인 불필요, 공개 VOD)
 - 최고 화질 자동 선택 + 해상도 선택 (720P/480P/360P/270P/144P 등 응답의 실제 목록 사용)
 - 자동 재생
 - 좌우반전 토글 (CSS `transform: scaleX(-1)`만 사용 — 재생 위치 유지, 재인코딩 없음)
@@ -55,5 +55,5 @@ weverse.io/{artist}/live/{postId}
 
 ## 참고
 
-- 진행 중인 라이브, 멤버십 한정(로그인 필요) 영상, DRM VOD는 지원하지 않습니다.
+- 진행 중인 Live, 멤버십 한정(로그인 필요) 영상, DRM VOD는 지원하지 않습니다.
 - 직접 재생이 확인되어 기본 경로는 CDN URL 직접 재생입니다. Referer/CORS 차단 환경에서는 `proxy.py`를 폴백으로 사용할 수 있습니다.
