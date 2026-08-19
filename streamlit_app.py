@@ -1,6 +1,7 @@
 """Weverse 라이브 다시보기 좌우반전 재생 Streamlit 앱."""
 
 import html
+import urllib.parse
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -248,7 +249,10 @@ with left:
                 for s in streams
             ]
             choice = st.selectbox(
-                "해상도", range(len(opts)), format_func=lambda i: opts[i], key="resolution_idx"
+                "해상도",
+                range(len(opts)),
+                format_func=lambda i: opts[i],
+                key="resolution_idx",
             )
             stream = streams[choice]
             if stream.get("vbr"):
@@ -260,12 +264,48 @@ with left:
             if st.button("다시 불러오기 (토큰 만료/재생 실패 시)", width="stretch"):
                 with st.spinner("다시 불러오는 중..."):
                     try:
-                        st.session_state.resolved = api.resolve(st.session_state.input_url)
+                        st.session_state.resolved = api.resolve(
+                            st.session_state.input_url
+                        )
                         st.rerun()
                     except api.WeverseError as e:
                         st.error(str(e))
 
-            st.caption("좌우반전은 기본 켜짐. 플레이어의 [좌우반전] 버튼으로 토글합니다.")
+            st.caption(
+                "좌우반전은 기본 켜짐. 플레이어의 [좌우반전] 버튼으로 토글합니다."
+            )
+
+            st.divider()
+            st.markdown("**📱 외부 플레이어로 열기 (iPhone)**")
+            st.caption(
+                "iPhone Safari에서는 브라우저 전체화면이 지원되지 않습니다. "
+                "외부 플레이어(nPlayer)로 열면 전체화면 재생이 되고, 앱 안에서 "
+                "[설정 → 좌우 반전]을 켜면 전체화면에서도 반전이 유지됩니다. "
+                "앱이 설치되어 있어야 합니다."
+            )
+            ext_url = stream["url"]
+            np_href = f"nplayer://{ext_url}"
+            if_href = "infuse://x-callback-url/play?url=" + urllib.parse.quote(
+                ext_url, safe=""
+            )
+            st.markdown(
+                f'<a href="{html.escape(np_href, quote=True)}" target="_self" style="display:inline-block;margin:0 8px 8px 0;'
+                "padding:8px 18px;border-radius:8px;background:#1f6feb;color:#fff;"
+                'text-decoration:none;font-weight:600;">nPlayer에서 열기</a>'
+                f'<a href="{html.escape(if_href, quote=True)}" target="_self" style="display:inline-block;margin:0 8px 8px 0;'
+                "padding:8px 18px;border-radius:8px;background:#6b4bd6;color:#fff;"
+                'text-decoration:none;font-weight:600;">Infuse에서 열기</a>',
+                unsafe_allow_html=True,
+            )
+            st.caption(
+                "버튼이 동작하지 않으면 아래 주소를 복사해 플레이어 앱의 "
+                "'URL 열기'에 붙여넣으세요."
+            )
+            st.code(ext_url, language=None)
+            st.caption(
+                "외부 플레이어에서 재생 실패 시 위 [다시 불러오기]를 눌러 "
+                "새 토큰을 받은 뒤 다시 열어주세요."
+            )
 
 with right:
     if stream is not None:
