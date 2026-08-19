@@ -24,8 +24,12 @@ Weverse 라이브 다시보기(VOD) URL을 입력하면 좌우반전(기본) 상
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python -m streamlit run app.py
+.venv/bin/python -m streamlit run streamlit_app.py
 ```
+
+### Streamlit Cloud 배포
+
+`streamlit_app.py`가 진입점이므로 그대로 올리면 됩니다. `requirements.txt` 기반으로 의존성이 설치됩니다.
 
 ## 동작 원리
 
@@ -43,7 +47,7 @@ weverse.io/{artist}/live/{postId}
 
 | 파일 | 설명 |
 |---|---|
-| `app.py` | Streamlit 메인 (UI, 반응형 레이아웃, 플레이어) |
+| `streamlit_app.py` | Streamlit 메인 (UI, 반응형 레이아웃, 플레이어) — Streamlit Cloud 진입점 |
 | `weverse_api.py` | 리졸버: 서명 + post/inKey/play 3단계 API |
 | `proxy.py` | (폴백) Range 프록시 — 직접 재생이 차단되는 환경에서만 사용 |
 | `run.sh` | venv 생성 + 의존성 설치 + 실행 스크립트 |

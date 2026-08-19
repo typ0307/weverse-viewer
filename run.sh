@@ -13,4 +13,4 @@ echo "Installing dependencies..."
 .venv/bin/pip install -q -r requirements.txt
 
 echo "Starting Streamlit app..."
-.venv/bin/python -m streamlit run app.py "$@"
+.venv/bin/python -m streamlit run streamlit_app.py "$@"
