@@ -1,7 +1,6 @@
 """Weverse 라이브 다시보기 좌우반전 재생 Streamlit 앱."""
 
 import html
-import urllib.parse
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -202,6 +201,42 @@ def _render_player(stream):
     components.html(html_str, height=672, scrolling=False)
 
 
+def _copy_url_button(url: str):
+    """동영상 재생 URL을 클립보드에 복사하는 버튼 (iPhone Safari 포함)."""
+    # JS 문자열 안전 처리 + HTML 이스케이프 (`</script>`/`<` 차단 포함)
+    js_safe = url.replace("\\", "\\\\").replace("'", "\\'").replace("<", "\\x3c")
+    comp = (
+        '<div style="font-family:inherit;">'
+        '<button id="cp" onclick="copyUrl()" style="padding:8px 18px;'
+        "border-radius:8px;border:1px solid #555;cursor:pointer;"
+        'background:#1f2937;color:#eee;font-size:14px;">동영상 URL 복사</button>'
+        '<span id="msg" style="margin-left:10px;font-size:13px;color:#8ab;"></span>'
+        "</div>"
+    )
+    js = (
+        "<script>"
+        "function copyUrl(){"
+        "var u='" + js_safe + "';"
+        "function ok(m){document.getElementById('msg').textContent=m;}"
+        "if(navigator.clipboard&&window.isSecureContext){"
+        "navigator.clipboard.writeText(u).then("
+        "function(){ok('복사됨 \\u2705');},"
+        "function(){copyFallback(u,ok);});"
+        "}else{copyFallback(u,ok);}"
+        "}"
+        "function copyFallback(u,ok){"
+        "var t=document.createElement('textarea');"
+        "t.value=u;t.style.position='fixed';t.style.opacity='0';"
+        "document.body.appendChild(t);t.select();t.setSelectionRange(0,99999);"
+        "try{ok(document.execCommand('copy')?'복사됨 \\u2705':'복사 실패');}"
+        "catch(e){ok('복사 실패');}"
+        "document.body.removeChild(t);"
+        "}"
+        "</script>"
+    )
+    components.html(comp + js, height=44, scrolling=False)
+
+
 st.markdown(_CSS, unsafe_allow_html=True)
 
 st.title("Weverse Live 다시보기")
@@ -271,41 +306,15 @@ with left:
                     except api.WeverseError as e:
                         st.error(str(e))
 
-            st.caption(
-                "좌우반전은 기본 켜짐. 플레이어의 [좌우반전] 버튼으로 토글합니다."
-            )
-
             st.divider()
-            st.markdown("**📱 외부 플레이어로 열기 (iPhone)**")
+            st.markdown("**동영상 URL 복사**")
             st.caption(
-                "iPhone Safari에서는 브라우저 전체화면이 지원되지 않습니다. "
-                "외부 플레이어(nPlayer)로 열면 전체화면 재생이 되고, 앱 안에서 "
-                "[설정 → 좌우 반전]을 켜면 전체화면에서도 반전이 유지됩니다. "
-                "앱이 설치되어 있어야 합니다."
+                "iPhone에서 외부 플레이어로 보려면 아래 버튼으로 "
+                "주소를 복사한 뒤 플레이어 앱의 'URL 열기'에 붙여넣으세요."
             )
-            ext_url = stream["url"]
-            np_href = f"nplayer://{ext_url}"
-            if_href = "infuse://x-callback-url/play?url=" + urllib.parse.quote(
-                ext_url, safe=""
-            )
-            st.markdown(
-                f'<a href="{html.escape(np_href, quote=True)}" target="_self" style="display:inline-block;margin:0 8px 8px 0;'
-                "padding:8px 18px;border-radius:8px;background:#1f6feb;color:#fff;"
-                'text-decoration:none;font-weight:600;">nPlayer에서 열기</a>'
-                f'<a href="{html.escape(if_href, quote=True)}" target="_self" style="display:inline-block;margin:0 8px 8px 0;'
-                "padding:8px 18px;border-radius:8px;background:#6b4bd6;color:#fff;"
-                'text-decoration:none;font-weight:600;">Infuse에서 열기</a>',
-                unsafe_allow_html=True,
-            )
-            st.caption(
-                "버튼이 동작하지 않으면 아래 주소를 복사해 플레이어 앱의 "
-                "'URL 열기'에 붙여넣으세요."
-            )
-            st.code(ext_url, language=None)
-            st.caption(
-                "외부 플레이어에서 재생 실패 시 위 [다시 불러오기]를 눌러 "
-                "새 토큰을 받은 뒤 다시 열어주세요."
-            )
+            _copy_url_button(stream["url"])
+            st.code(stream["url"], language=None)
+
 
 with right:
     if stream is not None:
