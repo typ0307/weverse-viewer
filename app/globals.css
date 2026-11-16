@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #0a0a0f;
+  --color-surface: #13131a;
+  --color-surface-2: #1b1b24;
+  --color-line: #2a2a36;
+  --color-muted: #8b8b9e;
+  --color-fg: #ececf3;
+  --color-accent: #ff3d7f;
+  --color-accent-2: #a855f7;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Malgun Gothic", "Segoe UI", system-ui, sans-serif;
+}
+
+html {
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* soft ambient glow behind the page */
+.ambient {
+  background:
+    radial-gradient(60rem 30rem at 15% -10%, rgb(255 61 127 / 0.13), transparent 60%),
+    radial-gradient(50rem 30rem at 95% 0%, rgb(168 85 247 / 0.12), transparent 60%);
+}
+
+.text-gradient {
+  background: linear-gradient(90deg, var(--color-accent), var(--color-accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* range input for volume */
+input[type="range"].vol {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #fff var(--p, 100%), rgb(255 255 255 / 0.25) var(--p, 100%));
+  outline: none;
+}
+input[type="range"].vol::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+input[type="range"].vol::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+}
+
+/* hide native fullscreen-video chrome so our controls stay in charge */
+video::-webkit-media-controls {
+  display: none !important;
+}
