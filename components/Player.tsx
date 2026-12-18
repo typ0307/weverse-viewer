@@ -63,6 +63,8 @@ export default function Player({
   const [menu, setMenu] = useState<null | "quality" | "speed">(null);
   const [nativeFs, setNativeFs] = useState(false);
   const [pseudoFs, setPseudoFs] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const [stage, setStage] = useState({ w: 0, h: 0 });
   const [scrub, setScrub] = useState<number | null>(null);
   const [hover, setHover] = useState<{ x: number; t: number } | null>(null);
   const [flash, setFlash] = useState<{ id: number; text: string; side: "l" | "r" | "c" } | null>(null);
@@ -195,19 +197,49 @@ export default function Player({
       await (d.exitFullscreen?.() ?? d.webkitExitFullscreen?.());
       return;
     }
-    if (pseudoFs) {
+    try {
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+      else throw new Error("fullscreen unsupported");
       setPseudoFs(false);
       return;
-    }
-    try {
-      if (el.requestFullscreen) return await el.requestFullscreen();
-      if (el.webkitRequestFullscreen) return await el.webkitRequestFullscreen();
     } catch {
       /* fall through to pseudo fullscreen */
     }
     // iPhone Safari: no element fullscreen → fill the viewport ourselves so the flip survives
     setPseudoFs(true);
+  }, []);
+
+  // Fill only the current browser window (e.g. a half-screen split), without
+  // taking over the whole monitor like native fullscreen does.
+  const toggleWindowFill = useCallback(async () => {
+    if (pseudoFs) {
+      setPseudoFs(false);
+      return;
+    }
+    const d = document as FsDoc;
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      await (d.exitFullscreen?.() ?? d.webkitExitFullscreen?.());
+    }
+    setPseudoFs(true);
   }, [pseudoFs]);
+
+  const rotate = useCallback(() => {
+    const next = (rotation + 90) % 360;
+    setRotation(next);
+    setFlash({ id: Date.now(), text: `${next}° 회전`, side: "c" });
+  }, [rotation]);
+
+  /* ---------- stage size (for fitting rotated video) ---------- */
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      setStage({ w: entry.contentRect.width, h: entry.contentRect.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     const onChange = () => {
@@ -281,8 +313,12 @@ export default function Player({
         case "f":
           toggleFullscreen();
           break;
+        case "t":
+          toggleWindowFill();
+          break;
         case "r":
-          onFlipChange(!flipped);
+          if (e.shiftKey) rotate();
+          else onFlipChange(!flipped);
           break;
         case "escape":
           if (pseudoFs) setPseudoFs(false);
@@ -299,7 +335,7 @@ export default function Player({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [togglePlay, seekBy, setVol, toggleMute, toggleFullscreen, onFlipChange, flipped, pseudoFs, menu, poke]);
+  }, [togglePlay, seekBy, setVol, toggleMute, toggleFullscreen, toggleWindowFill, rotate, onFlipChange, flipped, pseudoFs, menu, poke]);
 
   /* ---------- stage taps / clicks ---------- */
   const onStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -379,6 +415,15 @@ export default function Player({
   const ratio = stream.width && stream.height ? `${stream.width} / ${stream.height}` : "16 / 9";
   const hideCursor = fullscreen && !visible;
 
+  // Fit the (possibly rotated) video inside the stage without cropping.
+  // The element box is sized to the unrotated video, then rotated around the
+  // stage center; flip is applied outermost so mirror mode stays viewer-relative.
+  const videoAspect = stream.width && stream.height ? stream.width / stream.height : 16 / 9;
+  const shownAspect = rotation % 180 ? 1 / videoAspect : videoAspect;
+  const fitW = stage.w && stage.h ? Math.min(stage.w, stage.h * shownAspect) : 0;
+  const fitH = fitW ? fitW / shownAspect : 0;
+  const videoBox = rotation % 180 ? { width: fitH, height: fitW } : { width: fitW, height: fitH };
+
   return (
     <div
       ref={wrapRef}
@@ -413,8 +458,14 @@ export default function Player({
         playsInline
         autoPlay
         disablePictureInPicture
-        className="absolute inset-0 h-full w-full object-contain transition-transform duration-300 ease-out"
-        style={{ transform: flipped ? "scaleX(-1)" : undefined }}
+        className="absolute object-contain transition-transform duration-300 ease-out"
+        style={{
+          left: "50%",
+          top: "50%",
+          width: fitW ? videoBox.width : "100%",
+          height: fitH ? videoBox.height : "100%",
+          transform: `translate(-50%, -50%) ${flipped ? "scaleX(-1) " : ""}rotate(${rotation}deg)`,
+        }}
         onLoadedMetadata={onLoadedMetadata}
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={onTimeUpdate}
@@ -589,6 +640,14 @@ export default function Player({
             <I.Flip />
           </CtrlBtn>
 
+          <CtrlBtn
+            label={`90° 회전 (Shift+R)${rotation ? ` · 현재 ${rotation}°` : ""}`}
+            onClick={rotate}
+            active={rotation !== 0}
+          >
+            <I.Rotate />
+          </CtrlBtn>
+
           <div className="relative" data-menu>
             <button
               type="button"
@@ -638,8 +697,17 @@ export default function Player({
             )}
           </div>
 
-          <CtrlBtn label={fullscreen ? "전체화면 종료 (F)" : "전체화면 (F)"} onClick={toggleFullscreen}>
-            {fullscreen ? <I.Shrink /> : <I.Expand />}
+          <CtrlBtn
+            label={pseudoFs ? "창 채우기 종료 (T)" : "창 채우기 (T)"}
+            onClick={toggleWindowFill}
+            active={pseudoFs}
+            className="max-sm:hidden"
+          >
+            <I.WindowFill />
+          </CtrlBtn>
+
+          <CtrlBtn label={nativeFs ? "전체화면 종료 (F)" : "전체화면 (F)"} onClick={toggleFullscreen}>
+            {nativeFs ? <I.Shrink /> : <I.Expand />}
           </CtrlBtn>
         </div>
       </div>
