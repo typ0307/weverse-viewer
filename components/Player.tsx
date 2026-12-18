@@ -9,6 +9,7 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const HIDE_DELAY = 2800;
 
 type Props = {
+  postId: string;
   title: string;
   poster: string | null;
   streams: Stream[];
@@ -35,6 +36,7 @@ function readNum(key: string, fallback: number) {
 }
 
 export default function Player({
+  postId,
   title,
   poster,
   streams,
@@ -67,12 +69,39 @@ export default function Player({
   const [stage, setStage] = useState({ w: 0, h: 0 });
   const [scrub, setScrub] = useState<number | null>(null);
   const [hover, setHover] = useState<{ x: number; t: number } | null>(null);
-  const [flash, setFlash] = useState<{ id: number; text: string; side: "l" | "r" | "c" } | null>(null);
+  const [flash, setFlash] = useState<{ id: number; text: string; side: "l" | "r" | "c"; ms?: number } | null>(null);
 
   const fullscreen = nativeFs || pseudoFs;
 
   // resume position/state across src changes (quality switch, token reload)
   const resume = useRef({ time: 0, play: true });
+  const posKey = `wv.pos.${postId}`;
+  const restoredPos = useRef(false);
+  const lastSave = useRef(0);
+
+  const savePosition = useCallback(() => {
+    if (!restoredPos.current) return;
+    const v = videoRef.current;
+    if (!v || !Number.isFinite(v.duration) || v.duration <= 0) return;
+    try {
+      if (v.currentTime < 5 || v.ended) localStorage.removeItem(posKey);
+      else localStorage.setItem(posKey, String(Math.floor(v.currentTime)));
+    } catch {}
+  }, [posKey]);
+
+  // Save on tab close / hide / switching to another video.
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === "hidden") savePosition();
+    };
+    window.addEventListener("pagehide", savePosition);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      savePosition();
+      window.removeEventListener("pagehide", savePosition);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [savePosition]);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const lastTap = useRef({ t: 0, zone: "" });
@@ -125,6 +154,18 @@ export default function Player({
     const v = videoRef.current!;
     setDuration(v.duration);
     setError(false);
+    if (!restoredPos.current) {
+      restoredPos.current = true;
+      const saved = readNum(posKey, 0);
+      if (saved >= 5 && saved < v.duration - 5) {
+        resume.current.time = saved;
+        setFlash({ id: Date.now(), text: `${fmtTime(saved)}부터 이어보기`, side: "c", ms: 2200 });
+      } else if (saved > 0) {
+        try {
+          localStorage.removeItem(posKey);
+        } catch {}
+      }
+    }
     if (resume.current.time > 0) v.currentTime = Math.min(resume.current.time, v.duration - 0.5);
     v.playbackRate = rate;
     if (resume.current.play) tryPlay();
@@ -132,6 +173,10 @@ export default function Player({
   const onTimeUpdate = () => {
     const v = videoRef.current!;
     setTime(v.currentTime);
+    if (Date.now() - lastSave.current > 5000) {
+      lastSave.current = Date.now();
+      savePosition();
+    }
     if (v.buffered.length) {
       // buffered range that contains the playhead
       for (let i = 0; i < v.buffered.length; i++) {
@@ -395,7 +440,7 @@ export default function Player({
 
   useEffect(() => {
     if (!flash) return;
-    const t = setTimeout(() => setFlash(null), 650);
+    const t = setTimeout(() => setFlash(null), flash.ms ?? 650);
     return () => clearTimeout(t);
   }, [flash]);
 
@@ -471,7 +516,14 @@ export default function Player({
         onTimeUpdate={onTimeUpdate}
         onProgress={onTimeUpdate}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onPause={() => {
+          setPlaying(false);
+          savePosition();
+        }}
+        onEnded={() => {
+          setPlaying(false);
+          savePosition();
+        }}
         onWaiting={() => setWaiting(true)}
         onPlaying={() => setWaiting(false)}
         onCanPlay={() => setWaiting(false)}

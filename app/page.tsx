@@ -232,6 +232,7 @@ export default function Home() {
             <div className="flex justify-center">
               <Player
                 key={data.postId}
+                postId={data.postId}
                 title={data.title}
                 poster={data.thumbnail}
                 streams={data.resolutions}
